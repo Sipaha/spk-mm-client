@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
@@ -326,5 +328,17 @@ test('inline GIF preview renders through /media/.../postgif, opens lightbox on c
       />,
     )
     expect(container.querySelector('img')).toBeNull()
+  }
+})
+
+test('index.css wraps long lines inside markdown fenced code blocks while preserving whitespace', () => {
+  const css = readFileSync(join(__dirname, '..', 'index.css'), 'utf8')
+  const preRule = css.match(/^\.md pre \{([^}]*)\}/m)?.[1] ?? ''
+  expect(preRule).toMatch(/\bwhite-space:\s*pre-wrap\b/)
+  expect(preRule).toMatch(/\boverflow-wrap:\s*anywhere\b/)
+  for (const variant of ['.md-preview pre', '.md-document pre']) {
+    const escaped = variant.replace('.', '\\.')
+    const block = css.match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`))?.[1] ?? ''
+    expect(block).not.toMatch(/\bwhite-space\s*:/)
   }
 })
