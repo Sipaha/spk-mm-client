@@ -342,3 +342,48 @@ test('index.css wraps long lines inside markdown fenced code blocks while preser
     expect(block).not.toMatch(/\bwhite-space\s*:/)
   }
 })
+
+test('index.css gives code blocks a recessed darker surface and border so they stay visible on normal and hovered posts', () => {
+  const css = readFileSync(join(__dirname, '..', 'index.css'), 'utf8')
+  const hex = (token: string): [number, number, number] => {
+    const m = css.match(new RegExp(`--color-${token}:\\s*#([0-9a-fA-F]{6})\\b`))
+    expect(m, `missing --color-${token}`).not.toBeNull()
+    const v = parseInt(m![1], 16)
+    return [(v >> 16) & 255, (v >> 8) & 255, v & 255]
+  }
+  const luma = ([r, g, b]: [number, number, number]) => 0.2126 * r + 0.7152 * g + 0.0722 * b
+  const app = hex('app')
+  const panel = hex('panel')
+  const hover = hex('hover')
+  const codeBg = hex('code-bg')
+  const postHover: [number, number, number] = [
+    app[0] * 0.65 + hover[0] * 0.35,
+    app[1] * 0.65 + hover[1] * 0.35,
+    app[2] * 0.65 + hover[2] * 0.35,
+  ]
+
+  // Recessed code surface must be darker than app, panel, and hovered post so hover widens separation.
+  expect(luma(app) - luma(codeBg)).toBeGreaterThanOrEqual(8)
+  expect(luma(postHover) - luma(codeBg)).toBeGreaterThanOrEqual(14)
+  expect(luma(panel) - luma(codeBg)).toBeGreaterThanOrEqual(16)
+
+  const codeRule = css.match(/^\.md code \{([^}]*)\}/m)?.[1] ?? ''
+  const preRule = css.match(/^\.md pre \{([^}]*)\}/m)?.[1] ?? ''
+  const preCodeRule = css.match(/^\.md pre code \{([^}]*)\}/m)?.[1] ?? ''
+  expect(codeRule).toMatch(/\bbackground:\s*var\(--color-code-bg\)/)
+  expect(codeRule).toMatch(/\bborder:\s*1px solid var\(--color-line\)/)
+  expect(preRule).toMatch(/\bbackground:\s*var\(--color-code-bg\)/)
+  expect(preRule).toMatch(/\bborder:\s*1px solid var\(--color-line\)/)
+  expect(preCodeRule).toMatch(/\bbackground:\s*none\b/)
+  expect(preCodeRule).toMatch(/\bborder:\s*0\b/)
+
+  const previewPre = css.match(/^\.md-preview pre \{([^}]*)\}/m)?.[1] ?? ''
+  const docCode = css.match(/^\.md-document code \{([^}]*)\}/m)?.[1] ?? ''
+  const docPre = css.match(/^\.md-document pre \{([^}]*)\}/m)?.[1] ?? ''
+  const docPreCode = css.match(/^\.md-document pre code \{([^}]*)\}/m)?.[1] ?? ''
+  expect(previewPre).toMatch(/\bbackground:\s*var\(--color-code-bg\)/)
+  expect(previewPre).toMatch(/\bborder:\s*1px solid var\(--color-line\)/)
+  expect(docCode).toMatch(/\bbackground:\s*var\(--color-code-bg\)/)
+  expect(docPre).toMatch(/\bbackground:\s*var\(--color-code-bg\)/)
+  expect(docPreCode).toMatch(/\bborder:\s*0\b/)
+})

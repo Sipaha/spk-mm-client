@@ -56,7 +56,9 @@ html {
   --color-danger: #e58d94;
   /* Light semantic fills need a dark foreground, including mention badges. */
   --color-danger-fg: #15191e;
-  --color-code-bg: #30343e;
+  /* Recessed darker surface so code blocks stay distinct on --color-app,
+     hovered posts (hover:bg-hover/35) and raised --color-panel cards. */
+  --color-code-bg: #1e2229;
   --color-online: #8cc79b;
   --color-away: #e0b874;
   --color-dnd: #e58d94;
@@ -90,9 +92,9 @@ html {
 .md ol { list-style: decimal; padding-left: 1.5rem; }
 .md li > input[type="checkbox"] { margin-right: 0.25rem; }
 .md blockquote { border-left: 3px solid var(--color-line); padding-left: 0.75rem; color: var(--color-fg-muted); }
-.md code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; background: var(--color-code-bg); border-radius: 3px; padding: 0 0.25rem; }
-.md pre { background: var(--color-code-bg); border-radius: 4px; padding: 0.5rem 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: auto; margin: 0.25rem 0; }
-.md pre code { background: none; padding: 0; }
+.md code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; background: var(--color-code-bg); border: 1px solid var(--color-line); border-radius: 4px; padding: 0.05rem 0.25rem; }
+.md pre { background: var(--color-code-bg); border: 1px solid var(--color-line); border-radius: 6px; padding: 0.5rem 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: auto; margin: 0.375rem 0; }
+.md pre code { background: none; border: 0; border-radius: 0; padding: 0; }
 .md table { border-collapse: collapse; margin: 0.25rem 0; }
 .md th, .md td { border: 1px solid var(--color-line); padding: 0.125rem 0.5rem; }
 .md th { background: var(--color-hover); font-weight: 600; }
@@ -151,7 +153,7 @@ html {
   margin: 0.5rem 0;
   padding: 0.55rem 0.7rem;
   border: 1px solid var(--color-line);
-  background: var(--color-app);
+  background: var(--color-code-bg);
 }
 .md-preview table { margin: 0.5rem 0; }
 .md-preview th,
@@ -209,7 +211,7 @@ html {
 }
 .md-document code {
   font-size: 0.875em;
-  background: var(--color-panel);
+  background: var(--color-code-bg);
   border: 1px solid var(--color-line);
   padding: 0.08rem 0.32rem;
 }
@@ -218,10 +220,10 @@ html {
   padding: 0.9rem 1rem;
   border: 1px solid var(--color-line);
   border-radius: 6px;
-  background: var(--color-panel);
+  background: var(--color-code-bg);
   line-height: 1.55;
 }
-.md-document pre code { border: 0; font-size: 0.875rem; }
+.md-document pre code { background: none; border: 0; border-radius: 0; font-size: 0.875rem; }
 .md-document table { margin: 1rem 0; min-width: min(100%, 32rem); }
 .md-document th,
 .md-document td { padding: 0.45rem 0.75rem; }

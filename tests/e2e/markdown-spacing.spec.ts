@@ -128,3 +128,118 @@ test('fenced code blocks wrap long lines in preview, channel and thread without 
 
   await page.screenshot({ path: process.env.CODE_WRAP_SCREENSHOT ?? test.info().outputPath('code-wrap.png'), fullPage: true })
 })
+
+test('code blocks remain visually distinct with border and recessed background on normal and hovered posts', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 900 })
+  await signInAlice(page)
+  const raw = [
+    'По поводу проблем с переносом разобрался: ссылки `emodel/ept-issue@EDMSSUP-670` остались в таблице.',
+    'К тому же это еще и баги с историей вызвало.',
+    '',
+    '```',
+    'Проверил все 54 активные задачи в EDMSSUP:',
+    '',
+    'Чужая сентябрьская история (2026-09-10 .. 2026-09-16, всего 308 записей) есть во всех 53 старых задачах — с EDMSSUP-2 по EDMSSUP-71.',
+    'Единственная чистая задача в EDMSSUP — только что перенесённая EDMSSUP-9123 (из EMTC-683: все 12 записей родные, чужих 0).',
+    'Для сравнения проверил ASP-1..21 — там чисто (0 чужих записей).',
+    '```',
+  ].join('\n')
+
+  const id = await fakePost(page, 'c-town', 'bob', raw)
+  const post = feed(page).locator(`article[data-post-id="${id}"]`)
+  const pre = post.locator('.md pre')
+  const inlineCode = post.locator('.md p code')
+  await expect(pre).toBeVisible()
+  await expect(inlineCode).toBeVisible()
+
+  const measure = async () =>
+    post.evaluate((article) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 1
+      canvas.height = 1
+      const ctx = canvas.getContext('2d')!
+      const parseRgba = (css: string): [number, number, number, number] => {
+        ctx.clearRect(0, 0, 1, 1)
+        ctx.fillStyle = css
+        ctx.fillRect(0, 0, 1, 1)
+        const d = ctx.getImageData(0, 0, 1, 1).data
+        return [d[0], d[1], d[2], d[3] / 255]
+      }
+      const composite = (fg: [number, number, number, number], bg: [number, number, number]): [number, number, number] => {
+        const a = fg[3]
+        return [fg[0] * a + bg[0] * (1 - a), fg[1] * a + bg[1] * (1 - a), fg[2] * a + bg[2] * (1 - a)]
+      }
+      const dist = (a: [number, number, number], b: [number, number, number]) =>
+        Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+      const luma = (c: [number, number, number]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+      const appBg = parseRgba(getComputedStyle(document.querySelector('.bg-app')!).backgroundColor)
+      const baseSurface: [number, number, number] = [appBg[0], appBg[1], appBg[2]]
+      const articleBg = parseRgba(getComputedStyle(article).backgroundColor)
+      const effectivePostBg = composite(articleBg, baseSurface)
+
+      const preEl = article.querySelector('.md pre')!
+      const preStyle = getComputedStyle(preEl)
+      const preBg = composite(parseRgba(preStyle.backgroundColor), effectivePostBg)
+      const preBorder = composite(parseRgba(preStyle.borderTopColor), effectivePostBg)
+
+      const preCodeStyle = getComputedStyle(article.querySelector('.md pre code')!)
+      const inlineStyle = getComputedStyle(article.querySelector('.md p code')!)
+      const inlineBg = composite(parseRgba(inlineStyle.backgroundColor), effectivePostBg)
+
+      return {
+        articleAlpha: articleBg[3],
+        preBg,
+        effectivePostBg,
+        preVsPostDist: dist(preBg, effectivePostBg),
+        preDarkerBy: luma(effectivePostBg) - luma(preBg),
+        preBorderWidth: preStyle.borderTopWidth,
+        preBorderStyle: preStyle.borderTopStyle,
+        preBorderVsPostDist: dist(preBorder, effectivePostBg),
+        preBorderVsPreBgDist: dist(preBorder, preBg),
+        preCodeBorderWidth: preCodeStyle.borderTopWidth,
+        preCodeBgAlpha: parseRgba(preCodeStyle.backgroundColor)[3],
+        inlineBgDist: dist(inlineBg, effectivePostBg),
+        inlineBorderWidth: inlineStyle.borderTopWidth,
+        inlineBorderStyle: inlineStyle.borderTopStyle,
+      }
+    })
+
+  // Move pointer away so the post starts unhovered.
+  await page.mouse.move(10, 10)
+  const normal = await measure()
+  expect(normal.articleAlpha).toBe(0)
+  expect(normal.preDarkerBy).toBeGreaterThanOrEqual(8)
+  expect(normal.preVsPostDist).toBeGreaterThanOrEqual(15)
+  expect(normal.preBorderWidth).toBe('1px')
+  expect(normal.preBorderStyle).toBe('solid')
+  expect(normal.preBorderVsPostDist).toBeGreaterThanOrEqual(25)
+  expect(normal.preBorderVsPreBgDist).toBeGreaterThanOrEqual(40)
+  expect(normal.preCodeBorderWidth).toBe('0px')
+  expect(normal.preCodeBgAlpha).toBe(0)
+  expect(normal.inlineBgDist).toBeGreaterThanOrEqual(15)
+  expect(normal.inlineBorderWidth).toBe('1px')
+  expect(normal.inlineBorderStyle).toBe('solid')
+
+  if (process.env.CODE_VISIBILITY_NORMAL_SCREENSHOT) {
+    await post.screenshot({ path: process.env.CODE_VISIBILITY_NORMAL_SCREENSHOT })
+  }
+
+  // Hover the post: toolbar appears, post surface lightens, and code block contrast widens rather than vanishing.
+  await post.hover()
+  await expect(post.getByTestId('post-toolbar')).toBeVisible()
+  const hovered = await measure()
+  expect(hovered.articleAlpha).toBeGreaterThan(0)
+  expect(hovered.preDarkerBy).toBeGreaterThan(normal.preDarkerBy)
+  expect(hovered.preVsPostDist).toBeGreaterThan(normal.preVsPostDist)
+  expect(hovered.preVsPostDist).toBeGreaterThanOrEqual(25)
+  expect(hovered.preBorderWidth).toBe('1px')
+  expect(hovered.preBorderStyle).toBe('solid')
+  expect(hovered.preBorderVsPostDist).toBeGreaterThanOrEqual(25)
+  expect(hovered.preBorderVsPreBgDist).toBeGreaterThanOrEqual(40)
+  expect(hovered.inlineBgDist).toBeGreaterThan(normal.inlineBgDist)
+
+  await post.screenshot({
+    path: process.env.CODE_VISIBILITY_HOVER_SCREENSHOT ?? test.info().outputPath('code-visibility-hover.png'),
+  })
+})

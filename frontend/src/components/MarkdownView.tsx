@@ -95,8 +95,8 @@ export function MarkdownView({
     />
   )
   return (
-    // A full document uses the app surface so code can sit on the raised
-    // panel token. The inner article owns the readable measure and spacing.
+    // A full document uses the app surface so code can sit on the recessed
+    // code-bg token. The inner article owns the readable measure and spacing.
     <div ref={rootRef} className="h-full w-full overflow-auto rounded bg-app px-8 py-6 sm:px-10 sm:py-8">
       {searchHost ? createPortal(controls, searchHost) : null}
       {res.status === 'ok' ? (
